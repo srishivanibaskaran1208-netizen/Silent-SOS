@@ -1,0 +1,58 @@
+:root{
+  --bg:#f2f3f8; --card:#fff; --ink:#181b2c; --mute:#5d6379; --line:#dfe1ec;
+  --acc:#3b49b5; --onacc:#fff; --red:#b42318; --amb:#a15c07; --grn:#17663a;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#11131f; --card:#1a1d2e; --ink:#e9ebf6; --mute:#a0a6c0; --line:#2c3048;
+  --acc:#8b98ff; --onacc:#11131f; --red:#ff8a80; --amb:#fbbf24; --grn:#5fd68d;
+}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;min-height:100vh}
+.wrap{max-width:640px;margin:0 auto;padding:16px}
+h1{font-size:1.4rem;margin:0;letter-spacing:-.01em}
+h2{font-size:1.05rem;margin:0 0 6px}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px;flex-wrap:wrap}
+nav{display:flex;gap:4px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:3px;align-items:center}
+nav a{color:var(--mute);text-decoration:none;font-size:.9rem;padding:6px 12px;border-radius:8px}
+nav a.active{background:var(--acc);color:var(--onacc)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:12px}
+.mute{color:var(--mute);font-size:.9rem}
+.center{display:flex;justify-content:center;padding:14px 0}
+.sos{position:relative;width:200px;height:200px;border:0;border-radius:50%;background:var(--acc);color:var(--onacc);font:600 1.1rem system-ui,sans-serif;cursor:pointer;user-select:none;touch-action:none}
+.sos svg{position:absolute;inset:-8px;width:216px;height:216px;transform:rotate(-90deg);pointer-events:none}
+.sos circle{fill:none;stroke:var(--red);stroke-width:6;stroke-linecap:round;stroke-dasharray:597;stroke-dashoffset:597}
+.sos.holding circle{stroke-dashoffset:0;transition:stroke-dashoffset 1.2s linear}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+input[type=text],input[type=tel],input[type=email],input[type=password]{flex:1 1 140px;min-width:0;font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+.btn{font:inherit;font-size:.9rem;padding:8px 14px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+.btn.p{background:var(--acc);color:var(--onacc);border-color:var(--acc)}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-bottom:12px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.kpi b{display:block;font-size:1.3rem}
+.badge{font-size:.8rem;font-weight:600;padding:2px 10px;border-radius:99px;border:1px solid currentColor}
+.sent{color:var(--red)} .acknowledged{color:var(--amb)} .resolved{color:var(--grn)}
+.top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+ul.log{list-style:none;margin:10px 0 0;padding:0;border-left:2px solid var(--line)}
+ul.log li{padding:2px 0 2px 12px;font-size:.88rem}
+ul.log time{color:var(--mute);margin-right:8px;font-variant-numeric:tabular-nums}
+.contact{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--line)}
+.note{padding:10px 0;border-top:1px solid var(--line)}
+.lnk{color:var(--mute);font-size:.8rem;background:none;border:0;padding:0;cursor:pointer;text-decoration:underline}
+.error{color:var(--red);font-size:.9rem;margin:8px 0;min-height:1.2em}
+.foot{margin-top:24px}
+@media (min-width:520px){.grid{grid-template-columns:repeat(4,1fr)}}
+@media (prefers-reduced-motion:reduce){.sos.holding circle{transition:none}}
+
+/* Auth card */
+.auth-card{max-width:380px;margin:60px auto;background:var(--card);border:1px solid var(--line);border-radius:20px;padding:28px 24px}
+.auth-card .logo{font-size:2.4rem;margin-bottom:12px}
+.auth-card .sub{color:var(--mute);margin:0 0 20px;font-size:.95rem}
+.auth-card label{display:block;font-size:.85rem;color:var(--mute);margin:14px 0 6px}
+.auth-card input{width:100%;padding:10px 12px;margin:0}
+.auth-card .btn{width:100%;margin-top:16px;padding:12px}
+.auth-card .switch{margin-top:20px;text-align:center;font-size:.9rem;color:var(--mute)}
+.auth-card .switch a{color:var(--acc);text-decoration:none;font-weight:500}
+.demo-info{margin-top:16px;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px;font-size:.8rem;color:var(--mute)}
