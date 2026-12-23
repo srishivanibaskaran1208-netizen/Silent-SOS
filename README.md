@@ -1,177 +1,158 @@
 # Silent SOS
+### Discreet Emergency Alert and Live Location Sharing System
 
-A web app for sending discreet, one-tap emergency alerts with live location sharing to
-trusted contacts. Press and hold to trigger — no sound, no visible confirmation on the
-device. Contacts get a link (no account needed) showing live status and location, and can
-acknowledge the alert. Alerts move through `sent → acknowledged → resolved`, with automatic
-escalation if nobody acknowledges in time.
+Silent SOS is a web-based emergency alert prototype designed to help users discreetly notify trusted contacts during emergencies. Users can trigger an SOS alert through a press-and-hold interaction, share their location, and allow trusted contacts to monitor the alert through a secure tracking link without creating an account.
 
-> This is a prototype / reference implementation. It is **not** a replacement for calling
-> local emergency services.
+The project combines discreet interaction, location sharing, contact management, and automated alert-status tracking to explore technology-driven personal safety solutions.
+
+> [!IMPORTANT]
+> **Prototype Notice:** This is a prototype and reference implementation, not a replacement for emergency services. SMS and email notifications are currently simulated. It does not contact emergency services. In India, call **112** during an actual emergency.
+
+---
 
 ## Features
 
-- **Silent trigger** — press-and-hold SOS button, nothing plays or flashes on-device
-- **Discreet mode** — disguises the app as a plain notes page; holding the title sends the alert
-- **Live location** — shares GPS location continuously until the alert is resolved
-- **Trusted contacts** — notified by SMS and email (stubbed for development)
-- **No-account tracking link** — contacts open a token-based link to view status/location and acknowledge
-- **Status tracking** — sent / acknowledged / resolved, with a time-stamped activity log
-- **Auto-escalation** — re-notifies all contacts if an alert isn't acknowledged within a configurable window
-- **Dashboard** — delivery time, acknowledgment rate, and other KPIs, computed live
+| Feature | Description |
+|---|---|
+| Silent SOS | Press and hold to trigger an emergency alert without sound. |
+| Discreet Mode | Notes-style interface with a hidden alert trigger. |
+| Live Location | Shares the latest available GPS location. |
+| Trusted Contacts | Manage emergency contacts using phone numbers and email addresses. |
+| Tracking Link | Token-based tracking page accessible without an account. |
+| Alert Management | Track alerts through Sent, Acknowledged, and Resolved stages. |
+| Auto Escalation | Simulates escalation when an alert is not acknowledged in time. |
+| Dashboard | Displays alert statistics and performance metrics. |
 
-## Tech stack
+## Technology Stack
 
-| Layer          | Choice                                  |
-|----------------|------------------------------------------|
-| Frontend       | Vanilla HTML/CSS/JS (no build step)      |
-| Backend        | Python, FastAPI                          |
-| Database       | PostgreSQL (via SQLAlchemy ORM)          |
-| Auth           | JWT bearer tokens, bcrypt password hashing |
-| Location       | Browser Geolocation API                  |
-| Notifications  | SMS / email — stubbed to console logs; swap in a real provider |
+| Component | Technologies |
+|---|---|
+| Frontend | HTML5, CSS3, JavaScript |
+| Backend | Python, FastAPI |
+| Database | PostgreSQL |
+| ORM | SQLAlchemy |
+| Authentication | JWT, bcrypt |
+| Location Services | Browser Geolocation API |
+| Notifications | SMS and Email (development stubs) |
 
-## Project structure
+## Project Structure
 
+```text
+Silent-SOS/
+│
+├── client/              # Frontend application
+│
+├── server/              # Backend application and API
+│
+├── silent-sos/          # Additional project implementation
+│
+├── index.html           # Main entry page
+├── silent-sos.html      # SOS application interface
+├── backendsos.json      # Backend-related JSON configuration/data
+│
+└── README.md            # Project documentation
 ```
-.
-├── main.py              # API routes: auth, contacts, alerts, location, stats, tracking link
-├── models.py             # SQLAlchemy models: User, EmergencyContact, Alert, LocationPoint, AlertLog
-├── schemas.py             # Pydantic request/response schemas
-├── auth.py                # Password hashing + JWT issuing/verification
-├── database.py            # DB engine/session setup
-├── notifications.py       # SMS/email sending (stubbed — replace with a real provider)
-├── seed.py                 # Creates a demo user with sample contacts and one resolved alert
-├── sos_app.html             # User-facing app: sign in, trigger alerts, contacts, dashboard
-├── track.html                # Page opened by a contact's link — no account required
-├── requirements.txt
-└── .env.example
-```
 
-## Getting started
+## Getting Started
 
-### 1. Install PostgreSQL (if you don't have it)
+### Requirements
+- Python 3.10 or higher
+- PostgreSQL
+- pip
 
-- macOS: `brew install postgresql@16 && brew services start postgresql@16`
-- Ubuntu/Debian: `sudo apt install postgresql && sudo service postgresql start`
-- Windows: use the installer from [postgresql.org](https://www.postgresql.org/download/)
+### Installation
 
-### 2. Create the database
+**1. Clone the repository**
 
 ```bash
-psql -U postgres -c "CREATE DATABASE silentsos;"
+git clone <YOUR_REPOSITORY_URL>
+cd Silent-SOS
 ```
 
-### 3. Set up the Python environment
+**2. Install dependencies**
 
 ```bash
 python -m venv venv
-source venv/bin/activate       # Windows: venv\Scripts\activate
+```
+
+Activate the environment:
+
+```bash
+# Windows
+venv\Scripts\activate
+
+# Linux / macOS
+source venv/bin/activate
+```
+
+```bash
 pip install -r requirements.txt
 ```
 
-### 4. Configure environment variables
+**3. Configure the database**
 
-```bash
-cp .env.example .env
-```
+Create a PostgreSQL database named `silentsos` and configure the database connection and JWT secret in your `.env` file using `.env.example`.
 
-Edit `.env`:
-
-- `DATABASE_URL` — update username/password/port if different from the default
-- `JWT_SECRET` — generate a real one:
-  ```bash
-  python -c "import secrets; print(secrets.token_hex(32))"
-  ```
-- `PUBLIC_BASE_URL` — where `track.html` is served from (used to build the link sent to contacts)
-- `ALLOWED_ORIGINS` — comma-separated frontend origins allowed to call the API
-- `ESCALATION_SECONDS` — how long to wait for an acknowledgment before escalating (default 60)
-
-The `.env` file loads automatically via `python-dotenv`.
-
-### 5. Run the server
+**4. Start the backend**
 
 ```bash
 uvicorn main:app --reload --port 8000
 ```
 
-Tables are created automatically on first run (`Base.metadata.create_all`). For a real
-deployment, replace this with proper migrations (e.g. Alembic).
-
-### 6. Seed demo data (optional)
-
-```bash
-python seed.py
-```
-
-Creates `demo@silentsos.app` / `demo12345`, three sample contacts, and one resolved alert
-so the dashboard isn't empty on first login.
-
-### 7. Serve the frontend
-
-Both `sos_app.html` and `track.html` call `http://localhost:8000` by default — see the
-`API_BASE` constant near the top of each file's `<script>` block. Serve them with any
-static file server:
+**5. Run the frontend**
 
 ```bash
 python -m http.server 5500
 ```
 
-Then visit `http://localhost:5500/sos_app.html`.
+Open `http://localhost:5500` in your browser.
 
-### 8. Check it's alive
+API documentation: `http://localhost:8000/docs`
 
-Visit `http://localhost:8000/docs` for FastAPI's interactive Swagger UI, where you can try
-each endpoint directly.
+*Note: Run backend commands from the directory containing `main.py`. Adjust paths and configuration according to your project structure.*
 
-## API overview
+## API Overview
 
-| Method | Endpoint                          | Description                                  |
-|--------|------------------------------------|-----------------------------------------------|
-| POST   | `/api/signup`                     | Create an account                             |
-| POST   | `/api/login`                      | Sign in, get a JWT                            |
-| GET    | `/api/me`                         | Current user                                  |
-| GET    | `/api/contacts`                   | List trusted contacts                         |
-| POST   | `/api/contacts`                   | Add a contact                                 |
-| DELETE | `/api/contacts/{id}`              | Remove a contact                              |
-| POST   | `/api/alerts`                     | Trigger a silent SOS alert                    |
-| GET    | `/api/alerts`                     | List your alerts                              |
-| GET    | `/api/alerts/{id}`                | Get one alert                                 |
-| POST   | `/api/alerts/{id}/location`       | Post a new GPS reading for an active alert    |
-| POST   | `/api/alerts/{id}/resolve`        | Mark an alert resolved                        |
-| GET    | `/api/stats`                      | Delivery time / acknowledgment KPIs           |
-| GET    | `/api/track/{token}`              | Public: contact's view of an alert (no auth)  |
-| POST   | `/api/track/{token}/acknowledge`  | Public: contact acknowledges an alert         |
+| Method | Endpoint | Function |
+|---|---|---|
+| POST | `/api/signup` | User registration |
+| POST | `/api/login` | User authentication |
+| GET | `/api/me` | Retrieve user details |
+| GET / POST | `/api/contacts` | Manage trusted contacts |
+| POST | `/api/alerts` | Trigger SOS alert |
+| GET | `/api/alerts` | Retrieve alert history |
+| POST | `/api/alerts/{id}/location` | Update GPS location |
+| POST | `/api/alerts/{id}/resolve` | Resolve an alert |
+| GET | `/api/stats` | Dashboard statistics |
+| GET | `/api/track/{token}` | View alert tracking |
+| POST | `/api/track/{token}/acknowledge` | Acknowledge alert |
 
-All routes except signup, login, and the `/api/track/*` pair require a
-`Authorization: Bearer <token>` header.
+## Current Limitations
 
-## Notifications
+- SMS and email notifications are simulated.
+- Background location tracking is restricted by browser limitations.
+- Location sharing requires browser permission.
+- Escalation depends on the backend running.
+- No direct emergency-service integration is available.
 
-`notifications.py` currently logs SMS/email sends to the console so you can develop without
-a paid provider. To go live, replace `send_sms` / `send_email` with a real integration
-(e.g. [Twilio](https://www.twilio.com/) for SMS, [SendGrid](https://sendgrid.com/) or
-[Amazon SES](https://aws.amazon.com/ses/) for email). Each function should return `True` on
-success and `False` on failure.
+## Future Enhancements
 
-## Known limitations
+- Real-time SMS and email notifications.
+- Reliable background location tracking.
+- Improved notification delivery and retry mechanisms.
+- Enhanced security and data privacy.
+- Integration with supported emergency response services.
 
-- **Background location:** browsers throttle or suspend GPS updates once a tab is
-  backgrounded or the screen locks, especially on iOS Safari. The app sends the first
-  location immediately on trigger and shows contacts the last-known position with its age,
-  but continuous background tracking needs a native app.
-- **Data storage:** the frontend prototype (a separate single-file demo) stores data in the
-  browser only; this backend version persists everything in PostgreSQL.
-- **No automated emergency-service integration** in this phase.
+## Security
 
-## Before deploying anywhere public
+Before public deployment, configure secure environment variables, restrict allowed origins, implement API rate limiting, and review privacy requirements for handling sensitive location information.
 
-- Lock `ALLOWED_ORIGINS` down to your real frontend domain
-- Move the JWT secret out of `.env` and into a proper secret manager
-- Put the DB behind a connection pooler (e.g. PgBouncer) if traffic grows
-- Add rate limiting on the trigger endpoint to prevent abuse
-- Get a legal/privacy review for each region you deploy in — this handles sensitive location data
+## Project Objective
+
+To explore how web technologies can support personal safety through discreet emergency alerts, location sharing, and trusted-contact communication.
+
+**Silent SOS — Technology designed with personal safety in mind.**
 
 ## License
 
-Add a license of your choice (e.g. MIT) before publishing.
+License to be added.
