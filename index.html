@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Silent SOS</title>
+<style>
+:root{--bg:#f2f3f8;--card:#fff;--ink:#181b2c;--mute:#5d6379;--line:#dfe1ec;--acc:#3b49b5;--onacc:#fff;--red:#b42318;--amb:#a15c07;--grn:#17663a;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#11131f;--card:#1a1d2e;--ink:#e9ebf6;--mute:#a0a6c0;--line:#2c3048;--acc:#8b98ff;--onacc:#11131f;--red:#ff8a80;--amb:#fbbf24;--grn:#5fd68d}}
+:root[data-theme="dark"]{--bg:#11131f;--card:#1a1d2e;--ink:#e9ebf6;--mute:#a0a6c0;--line:#2c3048;--acc:#8b98ff;--onacc:#11131f;--red:#ff8a80;--amb:#fbbf24;--grn:#5fd68d}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.wrap{max-width:640px;margin:0 auto;padding:16px}
+h1{font-size:1.4rem;margin:0;letter-spacing:-.01em;user-select:none;-webkit-user-select:none;touch-action:manipulation}
+h2{font-size:1.05rem;margin:0 0 6px}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+nav{display:flex;gap:4px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:3px}
+nav button{border:0;background:none;color:var(--mute);font:inherit;font-size:.9rem;padding:6px 12px;border-radius:8px;cursor:pointer}
+nav button[aria-current="true"]{background:var(--acc);color:var(--onacc)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:12px}
+.mute{color:var(--mute);font-size:.9rem}
+.center{display:flex;justify-content:center;padding:14px 0}
+.sos{position:relative;width:200px;height:200px;border:0;border-radius:50%;background:var(--acc);color:var(--onacc);font:600 1.1rem system-ui,sans-serif;cursor:pointer;user-select:none;-webkit-user-select:none;touch-action:none;-webkit-touch-callout:none}
+.sos svg{position:absolute;inset:-8px;width:216px;height:216px;transform:rotate(-90deg);pointer-events:none}
+.sos circle{fill:none;stroke:var(--red);stroke-width:6;stroke-linecap:round;stroke-dasharray:597;stroke-dashoffset:597}
+.sos.holding circle{stroke-dashoffset:0;transition:stroke-dashoffset 1.2s linear}
+.sos:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid var(--red);outline-offset:3px}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+input[type=text],input[type=tel],input[type=email]{flex:1 1 140px;min-width:0;font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+.btn{font:inherit;font-size:.9rem;padding:8px 14px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+.btn.p{background:var(--acc);color:var(--onacc);border-color:var(--acc)}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-bottom:12px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.kpi b{display:block;font-size:1.3rem}
+.badge{font-size:.8rem;font-weight:600;padding:2px 10px;border-radius:99px;border:1px solid currentColor}
+.sent{color:var(--red)}.acknowledged{color:var(--amb)}.resolved{color:var(--grn)}
+.top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+ul.log{list-style:none;margin:10px 0 0;padding:0;border-left:2px solid var(--line)}
+ul.log li{padding:2px 0 2px 12px;font-size:.88rem}
+ul.log time{color:var(--mute);margin-right:8px;font-variant-numeric:tabular-nums}
+.contact{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--line)}
+.dot{position:fixed;right:10px;bottom:calc(10px + env(safe-area-inset-bottom,0px));width:5px;height:5px;border-radius:50%;background:var(--mute);opacity:0;transition:opacity .3s}
+.dot.on{opacity:.5}
+.note{padding:10px 0;border-top:1px solid var(--line)}
+a.lnk,.lnk{color:var(--mute);font-size:.8rem;background:none;border:0;padding:0;cursor:pointer;text-decoration:underline}
+[hidden]{display:none!important}
+@media (min-width:520px){.grid{grid-template-columns:repeat(4,1fr)}}
+@media (prefers-reduced-motion:reduce){.sos.holding circle{transition:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header><h1 id="title">Silent SOS</h1>
+<nav id="nav" aria-label="Sections"><button data-tab="sos">Alert</button><button data-tab="contacts">Contacts</button><button data-tab="dash">Dashboard</button></nav></header>
+<main id="main"></main>
+<p class="mute" id="foot">Prototype: contact notifications are simulated and all data stays in this browser. Not a replacement for calling emergency services.</p>
+</div>
+<div class="dot" id="dot"></div>
+<script>
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let S={contacts:[],alerts:[],discreet:false,tab:'sos'};
+try{const r=localStorage.getItem('sos-proto');if(r)S={...S,...JSON.parse(r),tab:'sos'}}catch(e){}
+const save=()=>{try{localStorage.setItem('sos-proto',JSON.stringify({contacts:S.contacts,alerts:S.alerts,discreet:S.discreet}))}catch(e){}};
+const tm=ms=>new Date(ms).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+const dur=ms=>ms<1000?Math.round(ms)+' ms':ms<60000?(ms/1000).toFixed(1)+' s':Math.floor(ms/60000)+' min '+Math.round(ms%60000/1000)+' s';
+const active=()=>S.alerts.filter(a=>a.status!=='resolved');
+let watchId=null;
+
+function hold(el,ms,fn,guard){
+  let t;
+  const off=()=>{clearTimeout(t);el.classList.remove('holding')};
+  el.addEventListener('pointerdown',e=>{if(guard&&!guard())return;e.preventDefault();el.classList.add('holding');t=setTimeout(()=>{el.classList.remove('holding');fn()},ms)});
+  ['pointerup','pointerleave','pointercancel'].forEach(k=>el.addEventListener(k,off));
+  el.addEventListener('contextmenu',e=>e.preventDefault());
+}
+
+function trigger(){
+  const t0=performance.now(),a={id:'A'+Date.now().toString(36).toUpperCase().slice(-5),at:Date.now(),status:'sent',loc:null,log:[],deliveryMs:0,ackAt:null,escalated:false};
+  const log=m=>a.log.push({at:Date.now(),m});
+  log('Alert created');
+  if(!S.contacts.length)log('No contacts configured, so nobody was notified');
+  S.contacts.forEach(c=>log('Notified '+c.name+' by SMS and email (simulated)'));
+  a.deliveryMs=performance.now()-t0;
+  S.alerts.unshift(a);save();startWatch();
+  if(S.discreet){const d=$('#dot');d.classList.add('on');setTimeout(()=>d.classList.remove('on'),1200)}
+  render();
+}
+
+function applyLoc(loc){
+  active().forEach(a=>{if(!a.loc)a.log.push({at:Date.now(),m:'First location shared'+(loc.demo?' (demo position)':'')});a.loc=loc});
+  save();if(S.tab!=='contacts')render();
+}
+function startWatch(){
+  if(watchId!==null)return;
+  const demo=msg=>{active().forEach(a=>a.log.push({at:Date.now(),m:'Location unavailable ('+msg+'); showing a demo position'}));applyLoc({lat:37.7749,lng:-122.4194,acc:0,at:Date.now(),demo:true})};
+  if(!navigator.geolocation){demo('not supported');return}
+  try{
+    watchId=navigator.geolocation.watchPosition(p=>applyLoc({lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy,at:Date.now(),demo:false}),
+      e=>{demo(e.message||'denied');stopWatch()},{enableHighAccuracy:true,maximumAge:0,timeout:10000});
+  }catch(e){demo('error')}
+}
+function stopWatch(){if(watchId!==null){try{navigator.geolocation.clearWatch(watchId)}catch(e){}watchId=null}}
+
+function act(kind,id){
+  const a=S.alerts.find(x=>x.id===id);if(!a)return;
+  if(kind==='ack'&&a.status==='sent'){a.status='acknowledged';a.ackAt=Date.now();a.log.push({at:a.ackAt,m:'Acknowledged by '+((S.contacts[0]&&S.contacts[0].name)||'a contact')+' (simulated)'})}
+  if(kind==='res'&&a.status!=='resolved'){a.status='resolved';a.resolvedAt=Date.now();a.log.push({at:a.resolvedAt,m:'Marked resolved; location sharing stopped'});if(!active().length)stopWatch()}
+  save();render();
+}
+
+setInterval(()=>{
+  let ch=false;
+  S.alerts.forEach(a=>{if(a.status==='sent'&&!a.escalated&&Date.now()-a.at>60000){a.escalated=true;a.log.push({at:Date.now(),m:'No acknowledgment after 60 s: escalated to backup contact'});ch=true}});
+  if(ch)save();
+  if((ch||active().length)&&S.tab==='dash')render();
+},5000);
+
+function viewSos(){
+  const n=active().length;
+  if(S.discreet)return `<div class="card"><h2>Today</h2>
+    <div class="note">Groceries: rice, milk, tea, onions</div><div class="note">Call the dentist on Tuesday</div><div class="note">Chapter 4 summary due Friday</div>
+    <div class="note"><button class="lnk" data-act="exit">Settings</button></div></div>`;
+  return `<div class="card"><h2>Send a silent alert</h2>
+    <p class="mute">Press and hold the button until the ring fills. Your contacts get your live location. This device stays silent.</p>
+    <div class="center"><button class="sos" id="sos" aria-label="Press and hold to send a silent alert">Hold to send<svg viewBox="0 0 216 216"><circle cx="108" cy="108" r="95"/></svg></button></div>
+    <p class="mute" aria-live="polite">${n?n+' active alert'+(n>1?'s':'')+'. Location is being shared. Track it on the Dashboard.':'No active alerts.'}${S.contacts.length?'':' Add a contact first so someone receives it.'}</p></div>
+    <div class="card"><h2>Discreet mode</h2><p class="mute">Turns this screen into a plain notes page. Press and hold the title "Notes" to send an alert. A tiny dot flashes once as the only confirmation.</p>
+    <button class="btn" data-act="discreet">Turn on discreet mode</button></div>`;
+}
+function viewContacts(){
+  return `<div class="card"><h2>Trusted contacts</h2><p class="mute">These people are notified by SMS and email when you send an alert.</p>
+    <div class="row" style="margin:10px 0"><input type="text" id="cn" placeholder="Name" aria-label="Name"><input type="tel" id="cp" placeholder="Phone" aria-label="Phone"><input type="email" id="ce" placeholder="Email" aria-label="Email"><button class="btn p" data-act="add">Add contact</button></div>
+    <p class="mute" id="cerr" style="color:var(--red)"></p>
+    ${S.contacts.length?S.contacts.map((c,i)=>`<div class="contact"><div>${esc(c.name)}<div class="mute">${esc([c.phone,c.email].filter(Boolean).join(' / '))}</div></div><button class="btn" data-act="rm" data-i="${i}">Remove</button></div>`).join(''):'<p class="mute">No contacts yet. Add at least one person you trust.</p>'}</div>`;
+}
+function viewDash(){
+  const A=S.alerts,acked=A.filter(a=>a.ackAt);
+  const avg=(arr)=>arr.length?arr.reduce((x,y)=>x+y,0)/arr.length:null;
+  const ad=avg(A.map(a=>a.deliveryMs)),ar=avg(acked.map(a=>a.ackAt-a.at));
+  const k=(v,l)=>`<div class="kpi"><b>${v}</b><span class="mute">${l}</span></div>`;
+  const cards=A.map(a=>{
+    const l=a.loc?`${a.loc.lat.toFixed(5)}, ${a.loc.lng.toFixed(5)}${a.loc.acc?' (within '+Math.round(a.loc.acc)+' m)':''}${a.loc.demo?' (demo)':''}, updated ${dur(Date.now()-a.loc.at)} ago`:'Waiting for location';
+    return `<div class="card"><div class="top"><h2>Alert ${esc(a.id)}</h2><span class="badge ${a.status}">${a.status}</span></div>
+    <div class="mute">Triggered ${tm(a.at)}. Server accepted it in ${dur(a.deliveryMs)}.${a.escalated?' Escalated.':''}</div>
+    <div class="mute">Location: ${esc(l)}</div>
+    ${a.status!=='resolved'?`<div class="row" style="margin-top:10px">${a.status==='sent'?`<button class="btn" data-act="ack" data-id="${a.id}">Simulate contact acknowledging</button>`:''}<button class="btn p" data-act="res" data-id="${a.id}">Mark resolved</button></div>`:''}
+    <ul class="log">${a.log.map(e=>`<li><time>${tm(e.at)}</time>${esc(e.m)}</li>`).join('')}</ul></div>`}).join('');
+  return `<div class="grid">${k(A.length,'Alerts sent')}${k(ad===null?'n/a':dur(ad),'Avg delivery time')}${k(A.length?Math.round(acked.length/A.length*100)+'%':'n/a','Acknowledged')}${k(ar===null?'n/a':dur(ar),'Avg time to acknowledge')}</div>
+  ${cards||'<div class="card"><p class="mute">No alerts yet. Send one from the Alert tab to see status tracking here.</p></div>'}
+  ${A.length?'<button class="lnk" data-act="clear">Clear all alerts</button>':''}`;
+}
+
+function render(){
+  $('#title').textContent=S.discreet?'Notes':'Silent SOS';
+  $('#nav').hidden=S.discreet;$('#foot').hidden=S.discreet;
+  document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-current',String(b.dataset.tab===S.tab)));
+  $('#main').innerHTML=S.tab==='contacts'?viewContacts():S.tab==='dash'?viewDash():viewSos();
+  const s=$('#sos');if(s)hold(s,1200,trigger);
+}
+
+hold($('#title'),1200,trigger,()=>S.discreet);
+document.addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.tab){S.tab=b.dataset.tab;render();return}
+  const a=b.dataset.act;
+  if(a==='discreet'){S.discreet=true;S.tab='sos';save();render()}
+  else if(a==='exit'){S.discreet=false;save();render()}
+  else if(a==='add'){
+    const n=$('#cn').value.trim(),p=$('#cp').value.trim(),m=$('#ce').value.trim();
+    if(!n||(!p&&!m)){$('#cerr').textContent='Enter a name and at least a phone number or an email.';return}
+    S.contacts.push({name:n,phone:p,email:m});save();render();
+  }
+  else if(a==='rm'){S.contacts.splice(+b.dataset.i,1);save();render()}
+  else if(a==='ack'||a==='res')act(a,b.dataset.id);
+  else if(a==='clear'){S.alerts=[];stopWatch();save();render()}
+});
+render();
+if(active().length)startWatch();
+</script>
+</body>
+</html>
