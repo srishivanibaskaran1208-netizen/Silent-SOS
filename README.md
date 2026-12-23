@@ -143,16 +143,9 @@ API documentation: `http://localhost:8000/docs`
 - Enhanced security and data privacy.
 - Integration with supported emergency response services.
 
-## Security
-
-Before public deployment, configure secure environment variables, restrict allowed origins, implement API rate limiting, and review privacy requirements for handling sensitive location information.
-
 ## Project Objective
 
 To explore how web technologies can support personal safety through discreet emergency alerts, location sharing, and trusted-contact communication.
 
 **Silent SOS — Technology designed with personal safety in mind.**
 
-## License
-
-License to be added.
