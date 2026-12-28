@@ -1,0 +1,12 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="origin"><title>SOS tracking</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"><script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<style>body{font:16px system-ui;margin:0;padding:16px}#map{height:60vh}</style></head><body>
+<h1>Emergency SOS</h1><p id="info">Loading…</p><div id="map"></div><p><a id="nav" target="_blank" rel="noopener noreferrer">Navigate in Google Maps</a></p><button id="ack">I've seen this alert</button>
+<script>
+const h={'X-Track-Token':location.hash.slice(1)},$=i=>document.getElementById(i);let map,pin;
+async function load(){try{const r=await fetch('/api/track',{headers:h,cache:'no-store'});const d=await r.json();if(!r.ok){$('info').textContent=d.detail;return}
+const p=d.location,t=s=>new Date(s*1000).toLocaleString();$('info').textContent=`Status: ${d.status}. Alert created ${t(d.created)}. Location updated ${t(p.at)} (within ${Math.round(p.accuracy)} m).`;
+$('nav').href=`https://www.google.com/maps?q=${p.lat},${p.lng}`;$('ack').hidden=d.status!=='sent';
+if(window.L){if(!map){map=L.map('map').setView([p.lat,p.lng],16);L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap contributors'}).addTo(map);pin=L.marker([p.lat,p.lng]).addTo(map)}pin.setLatLng([p.lat,p.lng])}}catch(e){$('info').textContent='Connection problem. Retrying…'}}
+$('ack').onclick=async()=>{await fetch('/api/track/acknowledge',{method:'POST',headers:h});load()};load();setInterval(load,15000);
+</script></body></html>
