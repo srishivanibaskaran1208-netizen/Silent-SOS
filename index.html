@@ -33,7 +33,7 @@ input[type=text],input[type=tel],input[type=email]{flex:1 1 140px;min-width:0;fo
 .kpi{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
 .kpi b{display:block;font-size:1.3rem}
 .badge{font-size:.8rem;font-weight:600;padding:2px 10px;border-radius:99px;border:1px solid currentColor}
-.sent{color:var(--red)}.acknowledged{color:var(--amb)}.resolved{color:var(--grn)}
+.open{color:var(--red)}.acknowledged{color:var(--amb)}.resolved{color:var(--grn)}
 .top{display:flex;justify-content:space-between;align-items:center;gap:8px}
 ul.log{list-style:none;margin:10px 0 0;padding:0;border-left:2px solid var(--line)}
 ul.log li{padding:2px 0 2px 12px;font-size:.88rem}
@@ -53,14 +53,14 @@ a.lnk,.lnk{color:var(--mute);font-size:.8rem;background:none;border:0;padding:0;
 <header><h1 id="title">Silent SOS</h1>
 <nav id="nav" aria-label="Sections"><button data-tab="sos">Alert</button><button data-tab="contacts">Contacts</button><button data-tab="dash">Dashboard</button></nav></header>
 <main id="main"></main>
-<p class="mute" id="foot">Prototype: contact notifications are simulated and all data stays in this browser. Not a replacement for calling emergency services.</p>
+<p class="mute" id="foot">Messages are sent from your own phone apps: you must press Send. Data stays in this browser. In danger, call <a class="lnk" href="tel:112">112</a>.</p>
 </div>
 <div class="dot" id="dot"></div>
 <script>
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let S={contacts:[],alerts:[],discreet:false,tab:'sos'};
-try{const r=localStorage.getItem('sos-proto');if(r)S={...S,...JSON.parse(r),tab:'sos'}}catch(e){}
+try{const r=JSON.parse(localStorage.getItem('sos-proto'));if(r)S={...S,...r,alerts:(r.alerts||[]).filter(a=>a.v===2),tab:'sos'}}catch(e){}
 const save=()=>{try{localStorage.setItem('sos-proto',JSON.stringify({contacts:S.contacts,alerts:S.alerts,discreet:S.discreet}))}catch(e){}};
 const tm=ms=>new Date(ms).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit',second:'2-digit'});
 const dur=ms=>ms<1000?Math.round(ms)+' ms':ms<60000?(ms/1000).toFixed(1)+' s':Math.floor(ms/60000)+' min '+Math.round(ms%60000/1000)+' s';
@@ -76,60 +76,68 @@ function hold(el,ms,fn,guard){
 }
 
 function trigger(){
-  const t0=performance.now(),a={id:'A'+Date.now().toString(36).toUpperCase().slice(-5),at:Date.now(),status:'sent',loc:null,log:[],deliveryMs:0,ackAt:null,escalated:false};
-  const log=m=>a.log.push({at:Date.now(),m});
-  log('Alert created');
-  if(!S.contacts.length)log('No contacts configured, so nobody was notified');
-  S.contacts.forEach(c=>log('Notified '+c.name+' by SMS and email (simulated)'));
-  a.deliveryMs=performance.now()-t0;
-  S.alerts.unshift(a);save();startWatch();
-  if(S.discreet){const d=$('#dot');d.classList.add('on');setTimeout(()=>d.classList.remove('on'),1200)}
-  render();
+  if(!active().length){
+    const a={v:2,id:'A'+Date.now().toString(36).toUpperCase().slice(-5),at:Date.now(),status:'open',loc:null,log:[{at:Date.now(),m:'Alert started. No message has been sent yet.'}],ackAt:null,reminded:false};
+    S.alerts.unshift(a);
+  }
+  if(!S.discreet)S.tab='dash';
+  else{const d=$('#dot');d.classList.add('on');setTimeout(()=>d.classList.remove('on'),1200)}
+  save();startWatch();render();
 }
-
+function note(m){active().forEach(a=>a.log.push({at:Date.now(),m}));save();render()}
 function applyLoc(loc){
-  active().forEach(a=>{if(!a.loc)a.log.push({at:Date.now(),m:'First location shared'+(loc.demo?' (demo position)':'')});a.loc=loc});
+  active().forEach(a=>{if(!a.loc){a.locMs=Date.now()-a.at;a.log.push({at:Date.now(),m:'Location found'})}a.loc=loc});
   save();if(S.tab!=='contacts')render();
 }
 function startWatch(){
   if(watchId!==null)return;
-  const demo=msg=>{active().forEach(a=>a.log.push({at:Date.now(),m:'Location unavailable ('+msg+'); showing a demo position'}));applyLoc({lat:37.7749,lng:-122.4194,acc:0,at:Date.now(),demo:true})};
-  if(!navigator.geolocation){demo('not supported');return}
-  try{
-    watchId=navigator.geolocation.watchPosition(p=>applyLoc({lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy,at:Date.now(),demo:false}),
-      e=>{demo(e.message||'denied');stopWatch()},{enableHighAccuracy:true,maximumAge:0,timeout:10000});
-  }catch(e){demo('error')}
+  if(!navigator.geolocation){note('This browser cannot read location');return}
+  watchId=navigator.geolocation.watchPosition(p=>applyLoc({lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy,at:Date.now()}),
+    e=>{note(e.code===1?'Location permission denied. Allow it in browser settings.':e.code===3?'Location timed out. Still trying.':'Location unavailable right now');if(e.code===1)stopWatch()},{enableHighAccuracy:true,maximumAge:0,timeout:20000});
 }
-function stopWatch(){if(watchId!==null){try{navigator.geolocation.clearWatch(watchId)}catch(e){}watchId=null}}
+function stopWatch(){if(watchId!==null){navigator.geolocation.clearWatch(watchId);watchId=null}}
+function message(a){
+  const l=a.loc;
+  return 'EMERGENCY SOS. I need help. Please call me. '+(l?`My location at ${tm(l.at)}: https://www.google.com/maps?q=${l.lat},${l.lng} (within ${Math.round(l.acc)} m)`:'My location is not available.');
+}
+function sendLinks(a){
+  if(!S.contacts.length)return '<p class="mute">Add a contact to send this alert.</p>';
+  const t=encodeURIComponent(message(a));
+  return S.contacts.map((c,i)=>{
+    const d=(c.phone||'').replace(/\D/g,''),w=d.length===10?'91'+d:d;
+    const L=(h,k)=>`<a class="btn" data-sent="${k} for ${esc(c.name)}" href="${h}" target="_blank" rel="noopener noreferrer">${k}</a>`;
+    return `<div class="contact"><div>${esc(c.name)}</div><div class="row">${d?L(`sms:${c.phone.replace(/[^\d+]/g,'')}?&body=${t}`,'SMS')+L(`https://wa.me/${w}?text=${t}`,'WhatsApp'):''}${c.email?L(`mailto:${encodeURIComponent(c.email)}?subject=${encodeURIComponent('EMERGENCY SOS ALERT')}&body=${t}`,'Email'):''}</div></div>`}).join('');
+}
 
 function act(kind,id){
   const a=S.alerts.find(x=>x.id===id);if(!a)return;
-  if(kind==='ack'&&a.status==='sent'){a.status='acknowledged';a.ackAt=Date.now();a.log.push({at:a.ackAt,m:'Acknowledged by '+((S.contacts[0]&&S.contacts[0].name)||'a contact')+' (simulated)'})}
-  if(kind==='res'&&a.status!=='resolved'){a.status='resolved';a.resolvedAt=Date.now();a.log.push({at:a.resolvedAt,m:'Marked resolved; location sharing stopped'});if(!active().length)stopWatch()}
+  if(kind==='ack'&&a.status==='open'){a.status='acknowledged';a.ackAt=Date.now();a.log.push({at:a.ackAt,m:'You recorded that a contact replied'})}
+  if(kind==='res'&&a.status!=='resolved'){a.status='resolved';a.resolvedAt=Date.now();a.log.push({at:a.resolvedAt,m:'Marked resolved; location tracking stopped'});if(!active().length)stopWatch()}
   save();render();
 }
 
 setInterval(()=>{
-  let ch=false;
-  S.alerts.forEach(a=>{if(a.status==='sent'&&!a.escalated&&Date.now()-a.at>60000){a.escalated=true;a.log.push({at:Date.now(),m:'No acknowledgment after 60 s: escalated to backup contact'});ch=true}});
-  if(ch)save();
-  if((ch||active().length)&&S.tab==='dash')render();
+  active().forEach(a=>{if(a.status==='open'&&!a.reminded&&Date.now()-a.at>60000){a.reminded=true;a.log.push({at:Date.now(),m:'No reply recorded after 60 s. Call your contact or 112.'});save();if(S.tab==='dash')render()}});
 },5000);
 
 function viewSos(){
   const n=active().length;
   if(S.discreet)return `<div class="card"><h2>Today</h2>
-    <div class="note">Groceries: rice, milk, tea, onions</div><div class="note">Call the dentist on Tuesday</div><div class="note">Chapter 4 summary due Friday</div>
+    <div class="note">Groceries: rice, milk, tea, onions</div><div class="note">Call the dentist on Tuesday</div>${n&&S.contacts.length?discreetLink(active()[0]):''}
     <div class="note"><button class="lnk" data-act="exit">Settings</button></div></div>`;
   return `<div class="card"><h2>Send a silent alert</h2>
-    <p class="mute">Press and hold the button until the ring fills. Your contacts get your live location. This device stays silent.</p>
+    <p class="mute">Press and hold the button until the ring fills. Then tap SMS, WhatsApp or Email to send your location to each contact.</p>
     <div class="center"><button class="sos" id="sos" aria-label="Press and hold to send a silent alert">Hold to send<svg viewBox="0 0 216 216"><circle cx="108" cy="108" r="95"/></svg></button></div>
-    <p class="mute" aria-live="polite">${n?n+' active alert'+(n>1?'s':'')+'. Location is being shared. Track it on the Dashboard.':'No active alerts.'}${S.contacts.length?'':' Add a contact first so someone receives it.'}</p></div>
-    <div class="card"><h2>Discreet mode</h2><p class="mute">Turns this screen into a plain notes page. Press and hold the title "Notes" to send an alert. A tiny dot flashes once as the only confirmation.</p>
+    <p class="mute" aria-live="polite">${n?n+' active alert'+(n>1?'s':'')+'. Send your message from the Dashboard.':'No active alerts.'}${S.contacts.length?'':' Add a contact first so someone receives it.'}</p></div>
+    <div class="card"><h2>Discreet mode</h2><p class="mute">Turns this screen into a plain notes page. Press and hold the title "Notes" to start an alert, then tap "Send reminder" and press Send.</p>
     <button class="btn" data-act="discreet">Turn on discreet mode</button></div>`;
 }
+function discreetLink(a){
+  const c=S.contacts[0],t=encodeURIComponent(message(a)),p=(c.phone||'').replace(/[^\d+]/g,'');
+  return `<div class="note"><a class="lnk" data-sent="Draft for ${esc(c.name)}" href="${p?`sms:${p}?&body=`:`mailto:${encodeURIComponent(c.email)}?body=`}${t}">Send reminder</a></div>`;
+}
 function viewContacts(){
-  return `<div class="card"><h2>Trusted contacts</h2><p class="mute">These people are notified by SMS and email when you send an alert.</p>
+  return `<div class="card"><h2>Trusted contacts</h2><p class="mute">Message these people when you start an alert. Include the country code in phone numbers.</p>
     <div class="row" style="margin:10px 0"><input type="text" id="cn" placeholder="Name" aria-label="Name"><input type="tel" id="cp" placeholder="Phone" aria-label="Phone"><input type="email" id="ce" placeholder="Email" aria-label="Email"><button class="btn p" data-act="add">Add contact</button></div>
     <p class="mute" id="cerr" style="color:var(--red)"></p>
     ${S.contacts.length?S.contacts.map((c,i)=>`<div class="contact"><div>${esc(c.name)}<div class="mute">${esc([c.phone,c.email].filter(Boolean).join(' / '))}</div></div><button class="btn" data-act="rm" data-i="${i}">Remove</button></div>`).join(''):'<p class="mute">No contacts yet. Add at least one person you trust.</p>'}</div>`;
@@ -137,17 +145,18 @@ function viewContacts(){
 function viewDash(){
   const A=S.alerts,acked=A.filter(a=>a.ackAt);
   const avg=(arr)=>arr.length?arr.reduce((x,y)=>x+y,0)/arr.length:null;
-  const ad=avg(A.map(a=>a.deliveryMs)),ar=avg(acked.map(a=>a.ackAt-a.at));
+  const ad=avg(A.filter(a=>a.locMs!=null).map(a=>a.locMs)),ar=avg(acked.map(a=>a.ackAt-a.at));
   const k=(v,l)=>`<div class="kpi"><b>${v}</b><span class="mute">${l}</span></div>`;
   const cards=A.map(a=>{
-    const l=a.loc?`${a.loc.lat.toFixed(5)}, ${a.loc.lng.toFixed(5)}${a.loc.acc?' (within '+Math.round(a.loc.acc)+' m)':''}${a.loc.demo?' (demo)':''}, updated ${dur(Date.now()-a.loc.at)} ago`:'Waiting for location';
+    const l=a.loc?`${a.loc.lat.toFixed(5)}, ${a.loc.lng.toFixed(5)}${' (within '+Math.round(a.loc.acc)+' m)'}, updated ${dur(Date.now()-a.loc.at)} ago`:'Waiting for location';
     return `<div class="card"><div class="top"><h2>Alert ${esc(a.id)}</h2><span class="badge ${a.status}">${a.status}</span></div>
-    <div class="mute">Triggered ${tm(a.at)}. Server accepted it in ${dur(a.deliveryMs)}.${a.escalated?' Escalated.':''}</div>
+    <div class="mute">Triggered ${tm(a.at)}.</div>
     <div class="mute">Location: ${esc(l)}</div>
-    ${a.status!=='resolved'?`<div class="row" style="margin-top:10px">${a.status==='sent'?`<button class="btn" data-act="ack" data-id="${a.id}">Simulate contact acknowledging</button>`:''}<button class="btn p" data-act="res" data-id="${a.id}">Mark resolved</button></div>`:''}
+    ${a.status!=='resolved'?`<div class="row" style="margin-top:10px">${a.status==='open'?`<button class="btn" data-act="ack" data-id="${a.id}">A contact replied</button>`:''}<button class="btn p" data-act="res" data-id="${a.id}">Mark resolved</button></div>`:''}
+    ${a.status!=='resolved'?sendLinks(a):''}
     <ul class="log">${a.log.map(e=>`<li><time>${tm(e.at)}</time>${esc(e.m)}</li>`).join('')}</ul></div>`}).join('');
-  return `<div class="grid">${k(A.length,'Alerts sent')}${k(ad===null?'n/a':dur(ad),'Avg delivery time')}${k(A.length?Math.round(acked.length/A.length*100)+'%':'n/a','Acknowledged')}${k(ar===null?'n/a':dur(ar),'Avg time to acknowledge')}</div>
-  ${cards||'<div class="card"><p class="mute">No alerts yet. Send one from the Alert tab to see status tracking here.</p></div>'}
+  return `<div class="grid">${k(A.length,'Alerts')}${k(ad===null?'n/a':dur(ad),'Avg time to locate')}${k(A.length?Math.round(acked.length/A.length*100)+'%':'n/a','Replied')}${k(ar===null?'n/a':dur(ar),'Avg time to reply')}</div>
+  ${cards||'<div class="card"><p class="mute">No alerts yet. Start one from the Alert tab.</p></div>'}
   ${A.length?'<button class="lnk" data-act="clear">Clear all alerts</button>':''}`;
 }
 
@@ -161,6 +170,7 @@ function render(){
 
 hold($('#title'),1200,trigger,()=>S.discreet);
 document.addEventListener('click',e=>{
+  const k=e.target.closest('a[data-sent]');if(k){const m=k.dataset.sent;setTimeout(()=>note('Opened '+m+'. Check that you pressed Send.'),300);return}
   const b=e.target.closest('button');if(!b)return;
   if(b.dataset.tab){S.tab=b.dataset.tab;render();return}
   const a=b.dataset.act;
